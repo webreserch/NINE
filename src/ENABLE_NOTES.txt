@@ -1,0 +1,12 @@
+# Build options: enable GL and Audio built-in modules by default
+#
+# I uncommented the GL and AUDIO options so the interpreter build will
+# include the 'gl' and 'audio' built-ins. Note: these modules target
+# Silicon Graphics libraries and device files (IRIX /dev/audio and GL
+# libs). On non-SGI systems the link step may fail unless compatible
+# libraries/headers are present. If you prefer to build on a non-SGI host
+# without those libraries, pass AUDIO_USE= or GL_USE= (empty) to make or
+# add stub modules. See comments in the Makefile for details.
+
+# (The rest of the Makefile is unchanged; this small file exists so the
+# repo contains an explicit note about enabling GL/AUDIO.)
