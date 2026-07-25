@@ -1,37 +1,19 @@
-# Sandbox README
+Extended notes: The Sandbox now implements a small register store and an authenticated read channel for the child.
 
-This directory contains a minimal Java-based launcher intended to reduce the
-risk of running the historical NINE (Python 0.9.1) interpreter on a host
-machine. It is a defensive wrapper: it creates an empty temporary working
-directory, trims the environment, imposes a runtime timeout, sanitizes the
-script path, and streams stdout/stderr back to the launcher.
+How it works now:
+- Sandbox.java starts an internal server on localhost (ephemeral port). It prints the IPC port and auth token to stderr when launching the child.
+- External writers may connect and issue lines like: REPLACE 02 HelloWorld
+  - Only addresses 02..05 are allowed to be replaced externally. $01 is immutable externally.
+  - Values must be printable ASCII and <= 256 bytes.
+  - The server does not send application responses to unauthenticated writers (one-way from the external writer perspective).
+- The child (the NINE interpreter) is given two env vars: NINE_IPC_PORT and NINE_IPC_TOKEN.
+  - A small module lib/nine_ipc.py (added) can be imported and used to read slots via the token.
+  - Example demo is demo/nine_demo.py (written with older 0.9.1-style syntax where reasonable).
 
-Important security notes
-- This is NOT a kernel-level or VM-level sandbox. It does not prevent the
-  executed binary from invoking syscalls that could impact the host if the
-  binary runs native code (which the python binary does). For stronger
-  isolation you MUST use OS-level sandboxing (Docker, Firejail, user namespaces,
-  SELinux/AppArmor, or a VM).
-- The launcher tries to be conservative: it rejects script paths that are
-  outside the repository and clears the environment except for whitelisted
-  variables. It enforces a hard timeout and uses a fresh empty working
-  directory.
+Example flow:
+1) Build interpreter: cd src && make
+2) Launch sandbox: ./sandbox/run_in_sandbox.sh --python src/python --script demo/nine_demo.py
+   Sandbox prints IPC port and token to stderr. The child reads slots from the IPC server.
+3) From another shell, write: ./sandbox/examples/external_write.sh <port> "REPLACE 02 hi"
 
-How to use
-1. Build the python interpreter in src/ (see src/Makefile). The sandbox expects
-   the interpreter binary to be the path you pass via --python.
-2. Compile and run the launcher:
-
-   ./sandbox/run_in_sandbox.sh --python ../src/python --script demo/sgi/gl/kites.py --timeout-sec 20
-
-Options understood by the Java launcher
-- --python <path>        (required) path to the built python binary
-- --script <path>        (optional) script to run; must be inside the repo
-- --timeout-sec <N>      (optional) kill the process after N seconds (default 30)
-- --allow-env VAR1,VAR2  (optional) comma-separated env vars to allow through
-
-Recommendations
-- Use this launcher for a low-friction test run, but for any untrusted code or
-  public-facing execution use containerization or a VM.
-- If you are on Linux, consider using an unprivileged user namespace container
-  and seccomp filters alongside this launcher for much stronger guarantees.
+Security reminder: This is Java-level enforced separation. For stronger guarantees run inside a container/VM.
