@@ -3,9 +3,11 @@
 # Various tools for executing commands and looking at their output and status.
 
 import rand
-import posix
+import os
 import stat
 import path
+import subprocess
+import tempfile
 
 
 # Get 'ls -l' status for an object into a string
@@ -16,8 +18,6 @@ def getstatus(file):
 
 # Get the output from a shell command into a string.
 # The exit status is ignored; a trailing newline is stripped.
-# Assume the command will work with ' >tempfile 2>&1' appended.
-# XXX This should use posix.popen() instead, should it exist.
 #
 def getoutput(cmd):
 	return getstatusoutput(cmd)[1]
@@ -27,31 +27,41 @@ def getoutput(cmd):
 # Returns a pair (sts, output)
 #
 def getstatusoutput(cmd):
-	tmp = '/usr/tmp/wdiff' + `rand.rand()`
-	sts = -1
+	# Use a secure temporary file and subprocess to capture output.
+	tmp = None
 	try:
-		sts = posix.system(cmd + ' >' + tmp + ' 2>&1')
+		with tempfile.NamedTemporaryFile(delete=False) as tf:
+			tmp = tf.name
+		# Use the shell because callers build the command string; keep behavior
+		# but capture stdout/stderr into the temp file.
+		sts = subprocess.call(cmd + ' >' + tmp + ' 2>&1', shell=True)
 		text = readfile(tmp)
 	finally:
-		altsts = posix.system('rm -f ' + tmp)
-	if text[-1:] = '\n': text = text[:-1]
+		if tmp is not None:
+			try:
+				os.remove(tmp)
+			except Exception:
+				pass
+	if text.endswith('\n'):
+		text = text[:-1]
 	return sts, text
 
 
 # Return a string containing a file's contents.
 #
 def readfile(fn):
-	st = posix.stat(fn)
+	try:
+		st = os.stat(fn)
 	size = st[stat.ST_SIZE]
-	if not size: return ''
+	except Exception:
+		raise
+	if not size:
+		return ''
+	fp = open(fn, 'r')
 	try:
-		fp = open(fn, 'r')
-	except:
-		raise posix.error, 'readfile(' + fn + '): open failed'
-	try:
-		return fp.read(size)
-	except:
-		raise posix.error, 'readfile(' + fn + '): read failed'
+		return fp.read()
+	finally:
+		fp.close()
 
 
 # Make command argument from directory and pathname (prefix space, add quotes).
@@ -66,11 +76,11 @@ def mk2arg(head, x):
 # with backslash.
 #
 def mkarg(x):
-	if '\'' not in x:
+	if "'" not in x:
 		return ' \'' + x + '\''
 	s = ' "'
 	for c in x:
-		if c in '\\$"':
+		if c in '\\\$"':
 			s = s + '\\'
 		s = s + c
 	s = s + '"'

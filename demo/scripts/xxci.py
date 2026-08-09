@@ -46,12 +46,12 @@ def skipfile(file):
 
 def badprefix(file):
 	for bad in badprefixes:
-		if file[:len(bad)] = bad: return 1
+		if file[:len(bad)] == bad: return 1
 	return 0
 
 def badsuffix(file):
 	for bad in badsuffixes:
-		if file[-len(bad):] = bad: return 1
+		if file[-len(bad):] == bad: return 1
 	return 0
 
 def go(args):
@@ -74,4 +74,5 @@ def askyesno(prompt):
 	s = raw_input(prompt)
 	return s in ['y', 'yes']
 
-go(getargs())
+if __name__ == '__main__':
+	go(getargs())
